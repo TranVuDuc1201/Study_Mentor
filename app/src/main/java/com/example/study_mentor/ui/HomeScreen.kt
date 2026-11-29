@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.study_mentor.ui.theme.BackgroundOffWhite
 import com.example.study_mentor.ui.theme.PrimaryBlue
+import com.example.study_mentor.notifications.StudyReminderCard
 import com.google.firebase.auth.FirebaseAuth
 
 private val DarkText = Color(0xFF17233B)
@@ -282,6 +283,9 @@ fun HomeScreen(
         }
 
         // ========================================
+        // STUDY REMINDER (opt-in)
+        StudyReminderCard()
+
         // LEARNING PROGRESS DASHBOARD
         // ========================================
 
