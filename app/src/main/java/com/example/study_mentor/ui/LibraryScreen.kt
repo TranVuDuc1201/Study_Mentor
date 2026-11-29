@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,11 +42,12 @@ fun LibraryScreen(
     val currentUser = authState.currentUser
     val sessions by libraryViewModel.sessions.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
+    val deletingSessionIds by libraryViewModel.deletingSessionIds.collectAsState()
+    val deleteError by libraryViewModel.errorMessage.collectAsState()
+    var sessionToDelete by remember { mutableStateOf<ChatSession?>(null) }
 
     LaunchedEffect(currentUser?.uid) {
-        if (currentUser != null) {
-            libraryViewModel.fetchSessions()
-        }
+        libraryViewModel.fetchSessions()
     }
 
     val filteredSessions = remember(sessions, searchQuery) {
@@ -280,7 +282,9 @@ fun LibraryScreen(
                                 session = session,
                                 onClick = {
                                     onSessionClick(session.id)
-                                }
+                                },
+                                onDeleteClick = { sessionToDelete = session },
+                                isDeleting = session.id in deletingSessionIds
                             )
                         }
                     }
@@ -288,12 +292,43 @@ fun LibraryScreen(
             }
         }
     }
+    // Confirm before deleting an entire conversation and its messages.
+    sessionToDelete?.let { selected ->
+        AlertDialog(
+            onDismissRequest = { sessionToDelete = null },
+            title = { Text("Xóa cuộc trò chuyện?") },
+            text = { Text("Toàn bộ tin nhắn trong cuộc trò chuyện này sẽ bị xóa vĩnh viễn.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    libraryViewModel.deleteSession(selected.id)
+                    sessionToDelete = null
+                }) {
+                    Text("Xóa", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { sessionToDelete = null }) { Text("Hủy") }
+            }
+        )
+    }
+    deleteError?.let { message ->
+        AlertDialog(
+            onDismissRequest = libraryViewModel::dismissError,
+            title = { Text("Thông báo") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = libraryViewModel::dismissError) { Text("Đóng") }
+            }
+        )
+    }
 }
 
 @Composable
 fun ChatSessionCard(
     session: ChatSession,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onDeleteClick: () -> Unit = {},
+    isDeleting: Boolean = false
 ) {
     val formattedDate = remember(session.createdAt) {
         SimpleDateFormat(
@@ -356,6 +391,23 @@ fun ChatSessionCard(
 
             Spacer(Modifier.width(8.dp))
 
+            IconButton(
+                onClick = onDeleteClick,
+                enabled = !isDeleting
+            ) {
+                if (isDeleting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Xóa cuộc trò chuyện",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = "Open conversation",
