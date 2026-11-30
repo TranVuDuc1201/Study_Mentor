@@ -28,39 +28,45 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-/** Lightweight opt-in control on existing Home screen; no new navigation screen. */
+/** Notification controls belong to Profile, not the Home screen. */
 @Composable
 fun StudyReminderCard() {
     val context = LocalContext.current
-    var enabled by remember { mutableStateOf(StudyReminderScheduler.isEnabled(context)) }
+    var dailyEnabled by remember { mutableStateOf(StudyReminderScheduler.isEnabled(context)) }
+    var eventsEnabled by remember { mutableStateOf(StudyEventNotifier.isEnabled(context)) }
     var status by remember { mutableStateOf("") }
-    var requestedAction by remember { mutableStateOf("") }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            when (requestedAction) {
-                "enable" -> {
-                    StudyReminderScheduler.enable(context)
-                    enabled = true
-                    status = "Đã bật nhắc học hằng ngày (khoảng 20:00)."
-                }
-                "test" -> {
-                    val ok = StudyNotificationHelper.showTestNotification(context)
-                    status = if (ok) "Đã gửi thông báo thử." else "Không thể gửi thông báo."
-                }
-            }
-        } else {
-            status = "Chưa được cấp quyền thông báo."
-        }
-        requestedAction = ""
-    }
+    var pendingAction by remember { mutableStateOf("") }
 
     fun hasPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
+
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            when (pendingAction) {
+                "daily" -> {
+                    StudyReminderScheduler.enable(context)
+                    dailyEnabled = true
+                    status = "Daily reminder enabled (around 8:00 PM)."
+                }
+                "events" -> {
+                    StudyEventNotifier.setEnabled(context, true)
+                    eventsEnabled = true
+                    status = "Learning activity alerts enabled."
+                }
+                "test" -> {
+                    status = if (StudyNotificationHelper.showTestNotification(context))
+                        "Test notification sent." else "Could not send test notification."
+                }
+            }
+        } else {
+            status = "Notification permission was not granted."
+        }
+        pendingAction = ""
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -68,43 +74,60 @@ fun StudyReminderCard() {
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Text("Notification settings", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Nhắc học mỗi ngày", style = MaterialTheme.typography.titleMedium)
-                    Text("Khoảng 20:00 • Chỉ bật khi bạn muốn", style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.weight(1f)) {
+                    Text("Daily study reminder")
+                    Text("Around 8:00 PM every day", style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.width(10.dp))
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = { checked ->
-                        if (!checked) {
-                            StudyReminderScheduler.disable(context)
-                            enabled = false
-                            status = "Đã tắt nhắc học."
-                        } else if (hasPermission()) {
-                            StudyReminderScheduler.enable(context)
-                            enabled = true
-                            status = "Đã bật nhắc học hằng ngày (khoảng 20:00)."
-                        } else {
-                            requestedAction = "enable"
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
+                Switch(checked = dailyEnabled, onCheckedChange = { checked ->
+                    if (!checked) {
+                        StudyReminderScheduler.disable(context)
+                        dailyEnabled = false
+                        status = "Daily reminder disabled."
+                    } else if (hasPermission()) {
+                        StudyReminderScheduler.enable(context)
+                        dailyEnabled = true
+                        status = "Daily reminder enabled (around 8:00 PM)."
+                    } else {
+                        pendingAction = "daily"
+                        launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
-                )
+                })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Learning activity alerts")
+                    Text("Quiz results and AI answers", style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.width(10.dp))
+                Switch(checked = eventsEnabled, onCheckedChange = { checked ->
+                    if (!checked) {
+                        StudyEventNotifier.setEnabled(context, false)
+                        eventsEnabled = false
+                        status = "Learning activity alerts disabled."
+                    } else if (hasPermission()) {
+                        StudyEventNotifier.setEnabled(context, true)
+                        eventsEnabled = true
+                        status = "Learning activity alerts enabled."
+                    } else {
+                        pendingAction = "events"
+                        launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                })
             }
             Button(onClick = {
                 if (hasPermission()) {
-                    val ok = StudyNotificationHelper.showTestNotification(context)
-                    status = if (ok) "Đã gửi thông báo thử." else "Không thể gửi thông báo."
+                    status = if (StudyNotificationHelper.showTestNotification(context))
+                        "Test notification sent." else "Could not send test notification."
                 } else {
-                    requestedAction = "test"
-                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    pendingAction = "test"
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-            }) {
-                Text("Gửi thử thông báo ngay")
-            }
+            }) { Text("Send test notification") }
             if (status.isNotBlank()) {
                 Text(status, style = MaterialTheme.typography.bodySmall)
             }

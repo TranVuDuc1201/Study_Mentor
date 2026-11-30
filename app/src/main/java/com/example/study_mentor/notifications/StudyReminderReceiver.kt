@@ -8,7 +8,7 @@ import android.content.Intent
 class StudyReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (StudyReminderScheduler.isEnabled(context)) {
-            StudyNotificationHelper.showTestNotification(context)
+            StudyNotificationHelper.showDailyReminder(context)
         }
     }
 }

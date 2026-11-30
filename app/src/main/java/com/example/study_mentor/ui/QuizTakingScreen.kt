@@ -73,6 +73,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.study_mentor.data.Quiz
 import com.example.study_mentor.data.QuizItem
 import com.example.study_mentor.data.QuizResultRepository
+import com.example.study_mentor.notifications.StudyEventNotifier
 import com.example.study_mentor.data.UserStatisticsRepository
 import com.example.study_mentor.ui.theme.BackgroundOffWhite
 import com.example.study_mentor.ui.theme.PrimaryBlue
@@ -510,7 +511,8 @@ fun QuizTakingScreen(
                                                 totalQuestions = totalQuestions
                                             )
 
-                                            if (totalQuestions > 0 && score.toFloat() / totalQuestions >= 0.8f) {
+                                            runCatching { StudyEventNotifier.onQuizFinished(context, quiz.title, score, totalQuestions) }
+                                             if (totalQuestions > 0 && score.toFloat() / totalQuestions >= 0.8f) {
                                                 showCelebration = true
                                                 if (musicEnabled) {
                                                     runCatching { feedbackTone?.startTone(ToneGenerator.TONE_PROP_ACK, 240) }
