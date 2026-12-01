@@ -119,6 +119,20 @@ fun StudyReminderCard() {
                     }
                 })
             }
+            // The debug test is hidden from release APKs.
+            if (com.example.study_mentor.BuildConfig.DEBUG) {
+                Button(
+                    enabled = dailyEnabled,
+                    onClick = {
+                        status = if (StudyReminderScheduler.scheduleBackgroundTest(context)) {
+                            "Background reminder scheduled. Close the app and check in about 2-5 minutes."
+                        } else {
+                            "Could not schedule. Enable daily reminders and allow notifications first."
+                        }
+                    }
+                ) { Text("Test background reminder (~2 min)") }
+            }
+
             Button(onClick = {
                 if (hasPermission()) {
                     status = if (StudyNotificationHelper.showTestNotification(context))
