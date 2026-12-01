@@ -13,10 +13,10 @@ import java.time.format.DateTimeParseException
 import kotlin.math.sqrt
 import com.google.firebase.firestore.Transaction
 
-class UserStatisticsRepository {
-
-    private val db = FirebaseFirestore.getInstance()
-    private val auth = FirebaseAuth.getInstance()
+class UserStatisticsRepository(
+    private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+) {
 
     private fun currentUid(): String {
         return auth.currentUser?.uid
@@ -389,7 +389,7 @@ class UserStatisticsRepository {
 
     // LEVEL CALCULATION
 
-    private fun calculateLevel(xp: Long): Int {
+    internal fun calculateLevel(xp: Long): Int {
         if (xp < 0L) return 1
 
         val value = xp / 25.0

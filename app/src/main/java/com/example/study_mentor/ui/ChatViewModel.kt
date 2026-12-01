@@ -57,12 +57,27 @@ data class ChatUiState(
 
 class ChatViewModel(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val repository: FirestoreChatRepository = FirestoreChatRepository()
-
+    private val repository: FirestoreChatRepository = FirestoreChatRepository(),
+    private val statisticsRepository: UserStatisticsRepository = UserStatisticsRepository()
 ) : ViewModel() {
-    private val statisticsRepository = UserStatisticsRepository()
     companion object {
         const val DEFAULT_IMAGE_PROMPT = "Solve this math problem step-by-step and explain the concepts."
+
+        private val MARKDOWN_LATEX_REGEX = Regex("[#*\\[\\]]|\\\\\\(|\\\\\\)|\\\\\\[|\\\\\\]")
+
+        /** Strips raw Markdown headers (#), asterisks (*), and LaTeX delimiters (\(, \), \[, \]). */
+        internal fun sanitizeAiText(raw: String): String =
+            raw.replace(MARKDOWN_LATEX_REGEX, "")
+
+        /** Generates a concise session title from the first 5 words of the prompt, or a fallback when blank. */
+        internal fun generateSessionTitle(prompt: String): String {
+            val trimmed = prompt.trim()
+            return if (trimmed.isNotBlank()) {
+                trimmed.split("\\s+".toRegex()).take(5).joinToString(" ")
+            } else {
+                "New Image Chat"
+            }
+        }
     }
 
     private val _captureRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -368,11 +383,7 @@ class ChatViewModel(
             var activeSessionId = _uiState.value.currentSessionId
             if (activeSessionId == null && uid != null) {
                 try {
-                    val sessionTitle = if (trimmedPrompt.isNotBlank()) {
-                        trimmedPrompt.split("\\s+".toRegex()).take(5).joinToString(" ")
-                    } else {
-                        "New Image Chat"
-                    }
+                    val sessionTitle = generateSessionTitle(trimmedPrompt)
                     activeSessionId = repository.createNewSession(uid, sessionTitle)
                     _uiState.update { it.copy(currentSessionId = activeSessionId) }
                 } catch (e: Exception) {
@@ -394,7 +405,7 @@ class ChatViewModel(
                 OpenAIApiClient.askQuestion(trimmedPrompt, base64ToSend)
                     .collect { chunkText ->
                         // Strip raw Markdown headers (#), asterisks (*), and LaTeX delimiters (\(, \), \[, \])
-                        val cleanDelta = chunkText.replace(Regex("[#*\\[\\]]|\\\\\\(|\\\\\\)|\\\\\\[|\\\\\\]"), "")
+                        val cleanDelta = sanitizeAiText(chunkText)
                         if (cleanDelta.isEmpty()) return@collect
 
                         responseBuilder.append(cleanDelta)
@@ -535,7 +546,7 @@ class ChatViewModel(
             var activeSessionId = _uiState.value.currentSessionId
             if (activeSessionId == null && uid != null) {
                 try {
-                    val sessionTitle = effectivePrompt.split("\\s+".toRegex()).take(5).joinToString(" ")
+                    val sessionTitle = generateSessionTitle(effectivePrompt)
                     activeSessionId = repository.createNewSession(uid, sessionTitle)
                     _uiState.update { it.copy(currentSessionId = activeSessionId) }
                 } catch (e: Exception) {
@@ -556,7 +567,7 @@ class ChatViewModel(
                 OpenAIApiClient.askQuestion(effectivePrompt, base64ToSend)
                     .collect { chunkText ->
                         // Strip raw Markdown headers (#), asterisks (*), and LaTeX delimiters (\(, \), \[, \])
-                        val cleanDelta = chunkText.replace(Regex("[#*\\[\\]]|\\\\\\(|\\\\\\)|\\\\\\[|\\\\\\]"), "")
+                        val cleanDelta = sanitizeAiText(chunkText)
                         if (cleanDelta.isEmpty()) return@collect
 
                         responseBuilder.append(cleanDelta)
