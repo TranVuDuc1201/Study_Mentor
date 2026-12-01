@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import androidx.compose.runtime.DisposableEffect
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.study_mentor.notifications.StudyReminderCard
 
 private val ProfileBlue = Color(0xFF4263EB)
 private val ProfilePurple = Color(0xFF7950F2)
@@ -223,6 +224,10 @@ fun ProfileScreen(
                 }
             }
 
+            Spacer(Modifier.height(22.dp))
+            ProfileSectionTitle("NOTIFICATIONS")
+            Spacer(Modifier.height(8.dp))
+            StudyReminderCard()
             Spacer(Modifier.height(24.dp))
             OutlinedButton(
                 onClick = { showLogoutDialog = true },

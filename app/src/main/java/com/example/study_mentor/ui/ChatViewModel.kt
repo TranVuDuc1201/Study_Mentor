@@ -14,6 +14,7 @@ import com.example.study_mentor.data.ChatSession
 import com.example.study_mentor.data.FirestoreChatRepository
 import com.example.study_mentor.data.UserStatisticsRepository
 import com.google.firebase.auth.FirebaseAuth
+import com.example.study_mentor.notifications.StudyEventNotifier
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -468,6 +469,7 @@ class ChatViewModel(
                     }
                     if (finalAiText.isNotBlank()) {
                         updateAiStatistics(trimmedPrompt)
+                        runCatching { StudyEventNotifier.onAiAnswerReady(com.google.firebase.FirebaseApp.getInstance().applicationContext) }
                     }
                 }
 
@@ -626,6 +628,7 @@ class ChatViewModel(
                     }
                     if (finalAiText.isNotBlank()) {
                         updateAiStatistics(effectivePrompt)
+                        runCatching { StudyEventNotifier.onAiAnswerReady(com.google.firebase.FirebaseApp.getInstance().applicationContext) }
                     }
                 }
             } catch (e: Exception) {
